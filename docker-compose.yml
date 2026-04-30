@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  ui:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    environment:
+      - VITE_API_BASE_URL=http://api:3000/api
+    depends_on:
+      - api
+    networks:
+      - imputation-network
+
+  api:
+    image: chill-avocado/imputation-pipeline:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GCP_PROJECT_ID=${GCP_PROJECT_ID:-your-project}
+      - GCP_REGION=${GCP_REGION:-us-central1}
+      - DATABASE_URL=postgresql://postgres:postgres@db:5432/imputation
+      - STORAGE_BUCKET=gs://genome-references-project-2ed103b8-ce2f-46fe-892
+    depends_on:
+      - db
+    volumes:
+      - results-volume:/app/results
+    networks:
+      - imputation-network
+
+  db:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=postgres
+      - POSTGRES_DB=imputation
+    volumes:
+      - postgres-volume:/var/lib/postgresql/data
+    networks:
+      - imputation-network
+
+volumes:
+  postgres-volume:
+  results-volume:
+
+networks:
+  imputation-network:
+    driver: bridge
